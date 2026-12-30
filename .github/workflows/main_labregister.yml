@@ -1,65 +1,67 @@
-# Docs for the Azure Web Apps Deploy action: https://github.com/Azure/webapps-deploy
-# More GitHub Actions for Azure: https://github.com/Azure/actions
-
-name: Build and deploy ASP.Net Core app to Azure Web App - LabRegister
+name: Deploy Node.js to Lab-Register
 
 on:
   push:
-    branches:
-      - 'main'
+    branches: [main]
+    paths:
+      - IFGL-WebApp.zip
+      - .github/workflows/main_labregister.yml
   workflow_dispatch:
 
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read #This is required for actions/checkout
+concurrency:
+  group: lab-register-production
+  cancel-in-progress: false
 
+jobs:
+  deploy:
+    if: ${{ github.ref == 'refs/heads/main' && vars.AZURE_LAB_REGISTER_CLIENT_ID != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v4
-
-      - name: Set up .NET Core
-        uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '11'
+          persist-credentials: false
 
-      - name: Build with dotnet
-        run: dotnet build --configuration Release
-
-      - name: dotnet publish
-        run: dotnet publish -c Release -o ${{env.DOTNET_ROOT}}/myapp
-
-      - name: Upload artifact for deployment job
-        uses: actions/upload-artifact@v4
+      - uses: actions/setup-node@v4
         with:
-          name: .net-app
-          path: ${{env.DOTNET_ROOT}}/myapp
+          node-version: '24'
 
-  deploy:
-    runs-on: ubuntu-latest
-    needs: build
-    permissions:
-      id-token: write #This is required for requesting the JWT
-      contents: read #This is required for actions/checkout
+      - name: Check the Node.js deployment package
+        run: |
+          unzip -tq IFGL-WebApp.zip
+          unzip -p IFGL-WebApp.zip azure.mjs > "$RUNNER_TEMP/ifgl-azure.mjs"
+          node --check "$RUNNER_TEMP/ifgl-azure.mjs"
+          unzip -p IFGL-WebApp.zip dist/index.html > "$RUNNER_TEMP/ifgl-index.html"
 
-    steps:
-      - name: Download artifact from build job
-        uses: actions/download-artifact@v4
-        with:
-          name: .net-app
-      
-      - name: Login to Azure
+      - name: Sign in to Azure
         uses: azure/login@v2
         with:
-          client-id: "49f6f50d-299f-444c-a5e8-1bd19c80e089"
-          tenant-id: "a095025f-1ad8-47ec-9c06-d57697605022"
-          subscription-id: "e27d53d4-227d-4583-a11e-9e09aba287b9"
+          client-id: ${{ vars.AZURE_LAB_REGISTER_CLIENT_ID }}
+          tenant-id: a095025f-1ad8-47ec-9c06-d57697605022
+          subscription-id: e27d53d4-227d-4583-a11e-9e09aba287b9
 
-      - name: Deploy to Azure Web App
-        id: deploy-to-webapp
+      - name: Deploy the Release ZIP
         uses: azure/webapps-deploy@v3
         with:
-          app-name: 'LabRegister'
-          slot-name: 'Production'
-          package: .
-          
+          app-name: ifgl-lab-register-e27d53d4
+          resource-group-name: rg-ifgl-lab-r32
+          package: IFGL-WebApp.zip
+
+      - name: Verify the deployed app
+        env:
+          APP_URL: https://ifgl-lab-register-e27d53d4.azurewebsites.net
+        run: |
+          for attempt in {1..24}; do
+            if curl --fail --silent --show-error --max-time 10 "$APP_URL/healthz" |
+              jq -e '.status == "ok"' >/dev/null &&
+              curl --fail --silent --show-error --max-time 10 "$APP_URL/?deployment=$GITHUB_SHA" |
+              cmp -s "$RUNNER_TEMP/ifgl-index.html" -; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "The deployed application or package check did not pass." >&2
+          exit 1
