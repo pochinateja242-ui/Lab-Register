@@ -9,10 +9,10 @@ SELECT r.*, r.DryWeightG AS DryMassG,
 FROM dbo.IFGLPropertyRegisters r
 LEFT JOIN (
  SELECT x.Id,x.WeightKg,x.LengthMm,x.Breadth01Mm,x.Breadth02Mm,x.DepthMm,
-  CASE WHEN x.Breadth01Mm>0 AND x.Breadth02Mm>0 THEN (x.Breadth01Mm+x.Breadth02Mm)/2.0 END AS BreadthMm
+  COALESCE(NULLIF(x.SingleBreadthMm,0), CASE WHEN x.Breadth01Mm>0 AND x.Breadth02Mm>0 THEN (x.Breadth01Mm+x.Breadth02Mm)/2.0 END) AS BreadthMm
  FROM dbo.IFGLState s CROSS APPLY OPENJSON(s.Json,'$.bdRecords') WITH (
   Id nvarchar(100) '$.id',MaterialType nvarchar(40) '$.materialType',WeightKg float '$.brickWeightKg',
-  LengthMm float '$.lengthMm',Breadth01Mm float '$.breadth1Mm',Breadth02Mm float '$.breadth2Mm',DepthMm float '$.depthMm'
+  LengthMm float '$.lengthMm',Breadth01Mm float '$.breadth1Mm',Breadth02Mm float '$.breadth2Mm',DepthMm float '$.depthMm',SingleBreadthMm float '$.breadthMm'
  ) x
  WHERE s.Id=1 AND x.MaterialType=N'Monolithic' AND x.WeightKg>0
 ) b ON b.Id=r.Id
