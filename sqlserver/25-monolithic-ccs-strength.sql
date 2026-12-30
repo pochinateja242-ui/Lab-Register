@@ -3,7 +3,7 @@ CREATE OR ALTER VIEW dbo.IFGLMonolithicCCS AS
 SELECT c.*, c.Result AS CCSMPa,b.DryMassG,b.MeanLengthMm,b.MeanBreadthMm,b.MeanDepthMm,
  COALESCE(b.VolumeDm3,c.VolumeDm3) AS SampleVolumeDm3,
  COALESCE(b.Result,c.DensityBd) AS SampleBD,
- COALESCE(b.DryMassG/1000.0,c.WeightKg) AS SampleWeightKg,
+ COALESCE(b.SampleWeightKg,c.WeightKg) AS SampleWeightKg,
  CASE WHEN b.Id IS NOT NULL THEN N'BD linked' WHEN c.Length1Mm IS NOT NULL THEN N'Legacy CCS' ELSE N'Check BD link' END AS VolumeSource,
  x.PeakLoadKN,x.Original1Cm,x.Original2Cm,x.Original3Cm,x.Final1Cm,x.Final2Cm,x.Final3Cm,
  m.OriginalCm AS OriginalLengthAvgCm,m.FinalCm AS FinalLengthAvgCm,m.WidthCm AS BDBreadthCm,
