@@ -1,0 +1,6 @@
+export const loginProfiles={'Lab incharge 01':'Lab In Charge','Lab incharge 02':'Lab In Charge','Lab Assistant 01':'Operator','Lab Assistant 02':'Operator','Lab Head':'Lab Head','Admin 01':'Administrator','Admin 02':'Administrator'};
+export function profilesForRole(role){return Object.keys(loginProfiles).filter(key=>loginProfiles[key]===role);}
+export function profilesForDepartment(department){if(!['Monolithic','Brick','Casting Flux','Admin'].includes(department))return [];return Object.keys(loginProfiles).filter(key=>department==='Admin'?['Lab Head','Administrator'].includes(loginProfiles[key]):['Operator','Lab In Charge'].includes(loginProfiles[key]));}
+export function assignLegacyProfiles(data){for(const user of data.users){if(user.loginProfile)continue;const group=['Administrator','Lab Head'].includes(user.role)?'Admin':user.department||user.laboratory;const used=new Set(data.users.filter(u=>u.id!==user.id&&(['Administrator','Lab Head'].includes(u.role)?'Admin':u.department||u.laboratory)===group).map(u=>u.loginProfile));user.loginProfile=profilesForRole(user.role).find(profile=>!used.has(profile))||null;}return data;}
+
+export function loginProfileLabel(department,profile){return department==='Admin'?profile:({'Monolithic':'Monolithic','Brick':'Bricks','Casting Flux':'Casting Flux'})[department]+' '+profile;}

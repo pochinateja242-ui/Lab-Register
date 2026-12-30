@@ -1,0 +1,6 @@
+Release 32 | Casting Flux Rejection Report
+Back up the database and App Service. Test in staging first.
+For Release 31 run sqlserver/32-casting-flux-rejection.sql. For Release 30 run 31-monolithic-rejection.sql first. For a new installation use Azure-SQL.sql.
+Deploy IFGL-WebApp.zip to the corresponding App Service.
+Check dbo.IFGLCastingFluxRejection and dbo.IFGLCastingFluxRejectionPareto.
+Verify manual and Excel entry in both Casting Flux registers. OK quantity equals production less rejection. Pareto groups reasons separately by register and unit.

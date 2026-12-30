@@ -1,0 +1,10 @@
+import {mkdirSync} from 'node:fs';
+import path from 'node:path';
+import {createApplication} from './app-server.mjs';
+import {readConfig} from './config.mjs';
+import {acquireInstanceLock} from './instance-lock.mjs';
+const config=readConfig();mkdirSync(path.dirname(config.dbFile),{recursive:true});const release=acquireInstanceLock(config.dbFile+'.lock');process.on('exit',release);
+let app;try{app=await createApplication(config);}catch(e){release();throw e;}const {server,repo}=app;
+server.on('error',async e=>{console.error(e.code==='EADDRINUSE'?'Application port already in use.':e.message);await repo.close();release();process.exitCode=1;});
+server.listen(config.port,config.host,()=>console.log('IFGL Laboratory: '+config.origin+' · shared database ready'));
+for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>server.close(async()=>{await repo.close();release();process.exit(0);}));

@@ -1,0 +1,11 @@
+export function averageDimension(values){if(!Array.isArray(values)||values.length!==3||values.some(v=>v===''||v==null||!Number.isFinite(Number(v))||Number(v)<=0))throw Error('Enter three positive readings for each measured dimension.');return values.reduce((sum,v)=>sum+Number(v)/3,0);}
+export function installDimensionReadings(form){
+ const keys=['lengthMm','breadthMm','breadth2Mm','depthMm','radiusMm'],labels=['Length','Breadth 1','Breadth 2 (tapered brick)','Depth','CCS sample radius'];
+ for(const [i,key]of keys.entries()){const final=form.elements[key],label=final.parentElement;label.replaceChildren();const title=document.createElement('span');title.textContent=labels[i]+' (mm)';label.append(title);for(let n=1;n<=3;n++){const input=document.createElement('input');input.type='number';input.step='any';input.min='0.001';input.name=key+'Reading'+n;input.placeholder='Reading '+n;input.setAttribute('aria-label',labels[i]+' reading '+n+' (mm)');label.append(input);}const caption=document.createElement('small');caption.textContent='Final dimension · average of 3 readings';final.readOnly=true;final.placeholder='Calculated average';label.append(caption,final);}
+ let legacy={};
+ function sync(){for(const key of keys){const inputs=[1,2,3].map(n=>form.elements[key+'Reading'+n]),values=inputs.map(x=>x.value);inputs.forEach(x=>x.setCustomValidity(''));if(values.every(v=>v==='')){form.elements[key].value=legacy[key]??'';continue;}delete legacy[key];try{form.elements[key].value=averageDimension(values);}catch{form.elements[key].value='';inputs[0].setCustomValidity('Enter all three positive readings for this dimension.');}}}
+ form.addEventListener('input',sync,true);
+ function hydrate(record){legacy={};for(const key of keys){const readings=key==='radiusMm'?record?.radiusReadings:record?.dimensionReadings?.[key];for(let n=1;n<=3;n++)form.elements[key+'Reading'+n].value=readings?.[n-1]??'';if(!readings&&record?.[key]!=null)legacy[key]=record[key];}sync();}
+ function read(only){sync();const result={};for(const key of keys.filter(k=>only?k===only:k!=='radiusMm')){const values=[1,2,3].map(n=>form.elements[key+'Reading'+n].value);if(values.some(v=>v!=='')){averageDimension(values);result[key]=values.map(Number);}}return Object.keys(result).length?result:null;}
+ return {hydrate,read};
+}
